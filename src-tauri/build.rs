@@ -152,10 +152,17 @@ fn main() {
             })
             .expect("ANDROID_NDK_HOME or ANDROID_HOME must be set");
 
-        let host_os = "darwin";
+        // Select the NDK host toolchain for the machine running this build script.
+        // The previous hard-coded darwin-x86_64 path broke Android builds on Linux CI.
+        let host_os = match env::consts::OS {
+            "macos" => "darwin",
+            "windows" => "windows",
+            _ => "linux",
+        };
+        let host_arch = if env::consts::ARCH == "aarch64" { "aarch64" } else { "x86_64" };
         let toolchain_bin = Path::new(&ndk_home)
             .join("toolchains/llvm/prebuilt")
-            .join(format!("{}-x86_64", host_os))
+            .join(format!("{}-{}", host_os, host_arch))
             .join("bin");
 
         let mut android_abi = "";
@@ -164,30 +171,34 @@ fn main() {
             cmd.env("GOARCH", "arm64");
             android_abi = "arm64-v8a";
             let cc_path = toolchain_bin.join("aarch64-linux-android24-clang");
-            if cc_path.exists() {
-                cmd.env("CC", &cc_path);
+            if !cc_path.exists() {
+                panic!("Android NDK C compiler not found: {}", cc_path.display());
             }
+            cmd.env("CC", &cc_path);
         } else if target_triple.starts_with("arm") {
             cmd.env("GOARCH", "arm");
             android_abi = "armeabi-v7a";
             let cc_path = toolchain_bin.join("armv7a-linux-androideabi24-clang");
-            if cc_path.exists() {
-                cmd.env("CC", &cc_path);
+            if !cc_path.exists() {
+                panic!("Android NDK C compiler not found: {}", cc_path.display());
             }
+            cmd.env("CC", &cc_path);
         } else if target_triple.starts_with("x86_64") {
             cmd.env("GOARCH", "amd64");
             android_abi = "x86_64";
             let cc_path = toolchain_bin.join("x86_64-linux-android24-clang");
-            if cc_path.exists() {
-                cmd.env("CC", &cc_path);
+            if !cc_path.exists() {
+                panic!("Android NDK C compiler not found: {}", cc_path.display());
             }
+            cmd.env("CC", &cc_path);
         } else if target_triple.starts_with("i686") {
             cmd.env("GOARCH", "386");
             android_abi = "x86";
             let cc_path = toolchain_bin.join("i686-linux-android24-clang");
-            if cc_path.exists() {
-                cmd.env("CC", &cc_path);
+            if !cc_path.exists() {
+                panic!("Android NDK C compiler not found: {}", cc_path.display());
             }
+            cmd.env("CC", &cc_path);
         }
 
         let status = cmd
